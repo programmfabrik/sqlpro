@@ -292,7 +292,12 @@ func getStructInfo(t reflect.Type) structInfo {
 
 // replaceArgs rewrites the string sqlS to embed the slice args given
 // it returns the new placeholder string and the reduced list of arguments.
-func (db2 *db) replaceArgs(sqlS string, args ...any) (string, []any, error) {
+func (db2 *db) replaceArgs(sqlS string, args ...any) (_ string, _ []any, err error) {
+	defer func() {
+		if err != nil {
+			err = db2.sqlError(err, sqlS, args)
+		}
+	}()
 	var (
 		nthArg, lenRunes int
 		newArgs          []any
@@ -384,7 +389,7 @@ func (db2 *db) replaceArgs(sqlS string, args ...any) (string, []any, error) {
 		if rv.IsValid() && rv.Type().Kind() == reflect.Slice {
 			l := rv.Len()
 			if l == 0 {
-				return "", nil, fmt.Errorf(`sqlpro: replaceArgs: Unable to merge empty slice: "%s"`, sqlS)
+				return "", nil, fmt.Errorf("sqlpro: replaceArgs: Unable to merge empty slice")
 			}
 			// A list that is too long to bind one placeholder per item used to
 			// be inlined as literals. Past ~8.4M items that stops parsing: the

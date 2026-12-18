@@ -410,7 +410,7 @@ func (db2 *db) PrintQueryContext(ctx context.Context, query string, args ...any)
 		return err
 	}
 
-	fmt.Fprint(os.Stdout, db2.sqlDebug(query0, newArgs))
+	fmt.Fprint(os.Stdout, sqlDebug(db2.String(), query0, newArgs))
 	table := tablewriter.NewWriter(os.Stdout)
 	table.Header(cols)
 	table.Bulk(data)
@@ -431,13 +431,38 @@ func (db2 *db) debugError(err error) error {
 	return err
 }
 
-func (db2 *db) sqlError(err error, sqlS string, args []any) error {
-	return fmt.Errorf("Database Error: %s: %w", db2.sqlDebug(sqlS, args), err)
+// SQLError is the error of a failed statement. Error() names the cause only,
+// SQL and Args are for the log, see Detail.
+type SQLError struct {
+	SQL  string
+	Args []any
+	Err  error
+	db   string
 }
 
-func (db2 *db) sqlDebug(sqlS string, args []any) string {
-	// if len(sqlS) > 1000 {
-	// 	return fmt.Sprintf("SQL:\n %s \nARGS:\n%v\n", sqlS[0:1000], argsToString(args...))
-	// }
-	return fmt.Sprintf("%s SQL:\n %s \nARGS:\n%v\n", db2, sqlS, argsToString(args...))
+func (e *SQLError) Error() string {
+	return "Database Error: " + e.Err.Error()
+}
+
+func (e *SQLError) Unwrap() error {
+	return e.Err
+}
+
+// Detail returns the statement and its arguments.
+func (e *SQLError) Detail() string {
+	return sqlDebug(e.db, e.SQL, e.Args)
+}
+
+// sqlError returns err as an *SQLError of the statement sqlS, unless it is one
+// already.
+func (db2 *db) sqlError(err error, sqlS string, args []any) error {
+	var sqlErr *SQLError
+	if errors.As(err, &sqlErr) {
+		return err
+	}
+	return &SQLError{SQL: sqlS, Args: args, Err: err, db: db2.String()}
+}
+
+func sqlDebug(dbS, sqlS string, args []any) string {
+	return fmt.Sprintf("%s SQL:\n %s \nARGS:\n%v\n", dbS, sqlS, argsToString(args...))
 }

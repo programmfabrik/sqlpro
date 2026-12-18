@@ -165,8 +165,7 @@ func TestFakeInsertBulkErrors(t *testing.T) {
 	backend.queueExecErr(fmt.Errorf("disk full"))
 	err = db.InsertBulk("t", []one{{Name: "a"}})
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "disk full")
-	assert.Contains(t, err.Error(), "Database Error", "wrapped by sqlError")
+	assert.Equal(t, "Database Error: disk full", err.Error(), "wrapped once, without the statement")
 }
 
 func TestFakeInsertBulkOnConflictDoNothing(t *testing.T) {
@@ -388,8 +387,7 @@ func TestFakeExecReadOnlyTransaction(t *testing.T) {
 	defer func() { _ = tx.Rollback() }()
 
 	err = tx.Exec("DELETE FROM t")
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "read-only transaction")
+	assert.EqualError(t, err, "Database Error: Trying to write into read-only transaction")
 }
 
 func TestFakeExecReplaceArgsError(t *testing.T) {

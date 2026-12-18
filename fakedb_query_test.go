@@ -420,6 +420,26 @@ func TestFakeQueryDriverError(t *testing.T) {
 
 // --- Version / Name / debug helpers -------------------------------------------
 
+func TestFakeSQLError(t *testing.T) {
+	db, backend := newFakeSqlPro(t, SQLITE3)
+
+	driverErr := fmt.Errorf("relation missing")
+	backend.queueQueryErr(driverErr)
+	var n int64
+	err := db.Query(&n, "SELECT a FROM t WHERE b = ?", "secret")
+	var sqlErr *SQLError
+	require.ErrorAs(t, err, &sqlErr)
+	assert.ErrorIs(t, err, driverErr)
+	assert.Equal(t, "Database Error: relation missing", err.Error())
+	assert.Contains(t, sqlErr.Detail(), "SELECT a FROM t WHERE b = ?")
+	assert.Contains(t, sqlErr.Detail(), "secret")
+
+	err = db.Query(&n, "SELECT a FROM t WHERE b IN ?", []int64{})
+	require.ErrorAs(t, err, &sqlErr)
+	assert.Equal(t, "Database Error: sqlpro: replaceArgs: Unable to merge empty slice", err.Error())
+	assert.Equal(t, "SELECT a FROM t WHERE b IN ?", sqlErr.SQL)
+}
+
 func TestFakeVersionAndName(t *testing.T) {
 	pg, pgBackend := newFakeSqlPro(t, POSTGRES)
 

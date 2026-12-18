@@ -699,7 +699,7 @@ func (db2 *db) insertStruct(ctx context.Context, table string, row any) (int64, 
 		if pk != nil {
 			// Fail if transaction present and not in write mode
 			if db2.sqlTx != nil && !db2.txWriteMode {
-				return 0, nil, fmt.Errorf("[%s] Trying to write into read-only transaction: %s", db2, sql)
+				return 0, nil, db2.sqlError(fmt.Errorf("Trying to write into read-only transaction"), sql, args)
 			}
 
 			sql = sql + " RETURNING " + db2.Esc(pk.dbName)
@@ -1078,7 +1078,7 @@ func (db2 *db) execContext(ctx context.Context, execSql string, args ...any) (ro
 
 	// Fail if transaction present and not in write mode
 	if db2.sqlTx != nil && !db2.txWriteMode {
-		return 0, 0, fmt.Errorf("[%s] Trying to write into read-only transaction: %s", db2, execSql)
+		return 0, 0, db2.sqlError(fmt.Errorf("Trying to write into read-only transaction"), execSql, args)
 	}
 
 	if len(args) > 0 {
